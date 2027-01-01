@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# lookup databases (downloaded separately, see README)
+ip66*.mmdb
+oui*.csv
+
+# editors and OS
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
