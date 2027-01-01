@@ -203,6 +203,7 @@ def unpack(fmt, buf, offset=0):
     return to_float(int.from_bytes(buf[offset:offset+4], "big"), double=False)
   else:
     raise ValueError(f"Unsupported format: {fmt}")
+
 def pack(fmt, value):
   if fmt == "!I":
     return value.to_bytes(4, "big")
@@ -330,6 +331,7 @@ def parse_toml(text):
 
     if p == start:
       raise ValueError(f"Expected key at pos {p}")
+
     return bytes(buf[start:p]).decode("ASCII")
 
   def parse_number():
@@ -1377,21 +1379,21 @@ def cache_encrypt2(func):
     if NO_ENCRYPTION_CACHE:
       return func(*args, **kwargs)
 
-    # key on every argument (text and key material), not just the text
+    # key on both: text and key material
     h = quick_hash("\0".join(str(a) for a in args))
-
     if h in _ENCRYPT_CACHE2:
       return _ENCRYPT_CACHE2[h]
 
     res = func(*args, **kwargs)
 
-    # keep memory bounded: responses that never repeat (e.g. speed monitor) would grow it forever
+    # keep memory bounded
     if len(_ENCRYPT_CACHE2) >= CACHE_MAX_ENTRIES:
       _ENCRYPT_CACHE2.clear()
 
     _ENCRYPT_CACHE2[h] = res
 
     return res
+
   return wrapper
 
 @cache_encrypt2
@@ -1406,21 +1408,21 @@ def cache_encrypt(func):
     if NO_ENCRYPTION_CACHE:
       return func(*args, **kwargs)
 
-    # key on every argument (text and key material), not just the text
+    # key on both: text and key material
     h = quick_hash("\0".join(str(a) for a in args))
-
     if h in _ENCRYPT_CACHE:
       return _ENCRYPT_CACHE[h]
 
     res = func(*args, **kwargs)
 
-    # keep memory bounded: responses that never repeat (e.g. speed monitor) would grow it forever
+    # keep memory bounded
     if len(_ENCRYPT_CACHE) >= CACHE_MAX_ENTRIES:
       _ENCRYPT_CACHE.clear()
 
     _ENCRYPT_CACHE[h] = res
 
     return res
+
   return wrapper
 
 @cache_encrypt
@@ -1435,21 +1437,21 @@ def cache_decrypt(func):
     if NO_ENCRYPTION_CACHE:
       return func(*args, **kwargs)
 
-    # key on every argument (text and key material), not just the text
+    # key on both: text and key material
     h = quick_hash("\0".join(str(a) for a in args))
-
     if h in _DECRYPT_CACHE:
       return _DECRYPT_CACHE[h]
 
     res = func(*args, **kwargs)
 
-    # keep memory bounded: responses that never repeat (e.g. speed monitor) would grow it forever
+    # keep memory bounded
     if len(_DECRYPT_CACHE) >= CACHE_MAX_ENTRIES:
       _DECRYPT_CACHE.clear()
 
     _DECRYPT_CACHE[h] = res
 
     return res
+
   return wrapper
 
 @cache_decrypt
@@ -1467,7 +1469,6 @@ def get_default_headers():
 
 def socket_retrieve(method, url, body=None):
   HTTP_PROTOCOL = "http://"
-
   if url.startswith(HTTP_PROTOCOL):
     url = url.replace(HTTP_PROTOCOL, "", 1)
   else:
@@ -1556,8 +1557,11 @@ def post(path, body=""):
 def send_request(token, blocks, gdpr_ctx=None, code=2):
   if gdpr_ctx:
     k, iv, nn, ee, seq = gdpr_ctx
+
     return gdpr_read(token, blocks, k, iv, nn, ee, seq, code=code)
+
   _, resp = post(f"/?code={code}&asyn={0 if code == 0 else 1}&id={token}", blocks)
+
   return resp
 
 def gdpr_read(token, blocks, aes_key, aes_iv, nn, ee, seq, code=2):
@@ -1566,16 +1570,20 @@ def gdpr_read(token, blocks, aes_key, aes_iv, nn, ee, seq, code=2):
   sign = ""
   for i in range(0, len(sign_plain), 53):
     sign += gdpr_rsa_encrypt(sign_plain[i:i + 53], nn, ee)
+  
   body = f"sign={sign}\r\ndata={data}"
   _, resp = post(f"/?code={code}&asyn={0 if code == 0 else 1}&id={token}", body)
+
   return gdpr_decrypt(resp, aes_key, aes_iv)
 
 def send_chgpwd_request(token, auth, data, gdpr_ctx=None):
   if gdpr_ctx:
     k, iv, nn, ee, seq = gdpr_ctx
+  
     return gdpr_chgpwd_read(token, auth, data, k, iv, nn, ee, seq)
 
   r_code, resp = post(f"/?code=10&asyn=0&auth={auth}&id={token}", data)
+
   return r_code
 
 def gdpr_chgpwd_read(token, auth, data, aes_key, aes_iv, nn, ee, seq):
@@ -1584,8 +1592,10 @@ def gdpr_chgpwd_read(token, auth, data, aes_key, aes_iv, nn, ee, seq):
   sign = ""
   for i in range(0, len(sign_plain), 53):
     sign += gdpr_rsa_encrypt(sign_plain[i:i + 53], nn, ee)
+
   body = f"sign={sign}\r\ndata={data}"
   r_code, resp = post(f"/?code=10&asyn=0&auth={auth}&id={token}", body)
+
   return r_code
 
 def is_success(body):
